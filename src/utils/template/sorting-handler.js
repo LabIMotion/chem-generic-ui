@@ -2,15 +2,11 @@ import sortBy from 'lodash/sortBy';
 import { reUnit, FieldTypes, orgLayerObject } from 'generic-ui-core';
 
 /**
- * Reorder positions sequentially for groups and layers
- * Assigns sequential positions (0, 1, 2, 3...) to groups and ungrouped layers
- * based on their current position order.
- * Grouped layers inherit their parent group's position.
- * Returns updated positions
+ * The top-level items - groups and ungrouped layers - in display order:
+ * position, then wf_position, then groups before layers, then key.
  */
-export const reorderPositions = (layersObj, metadata) => {
+const displayItems = (layersObj, metadata) => {
   const groups = metadata.groups || [];
-  const allLayers = { ...layersObj };
 
   // Get layers that belong to groups
   const groupedLayersSet = new Set();
@@ -19,28 +15,45 @@ export const reorderPositions = (layersObj, metadata) => {
   });
 
   // Get ungrouped layers
-  const ungroupedLayers = Object.values(allLayers).filter(
+  const ungroupedLayers = Object.values(layersObj).filter(
     (layer) => !groupedLayersSet.has(layer.key),
   );
 
-  // Create mixed array sorted by current position
+  // Create mixed array sorted by current position. Workflow steps share
+  // their first step's position, so wf_position breaks the tie; after that a
+  // group comes before a layer, and the key keeps the rest in a fixed order.
   const items = [
     ...groups.map((group) => ({
       type: 'group',
       data: group,
       position: group.position || 0,
+      wfPosition: 0,
+      key: group.id,
     })),
     ...ungroupedLayers.map((layer) => ({
       type: 'layer',
       data: layer,
       position: layer.position || 0,
+      wfPosition: layer.wf_position || 0,
+      key: layer.key,
     })),
   ];
-  const sortedItems = sortBy(items, 'position');
+  return sortBy(items, [
+    'position',
+    'wfPosition',
+    (item) => (item.type === 'group' ? 0 : 1),
+    'key',
+  ]);
+};
 
-  // Reassign sequential positions
+/**
+ * Numbers the given top-level items sequentially (0, 1, 2, 3...) in the order
+ * they come in. Grouped layers inherit their parent group's position.
+ */
+const applyPositions = (sortedItems, layersObj, metadata) => {
+  const groups = metadata.groups || [];
   const updatedGroups = [...groups];
-  const updatedLayers = { ...allLayers };
+  const updatedLayers = { ...layersObj };
 
   sortedItems.forEach((item, index) => {
     if (item.type === 'group') {
@@ -83,6 +96,34 @@ export const reorderPositions = (layersObj, metadata) => {
     layers: updatedLayers,
     metadata: nextMetadata,
   };
+};
+
+/**
+ * Reorder positions sequentially for groups and layers
+ * Assigns sequential positions (0, 1, 2, 3...) to groups and ungrouped layers
+ * in display order: position, then wf_position, then groups before layers,
+ * then key.
+ * Grouped layers inherit their parent group's position.
+ * Returns updated positions
+ */
+export const reorderPositions = (layersObj, metadata) =>
+  applyPositions(displayItems(layersObj, metadata), layersObj, metadata);
+
+/**
+ * Moves the top-level item `sourceKey` - a group id or an ungrouped layer key -
+ * in front of the layer `beforeKey` and numbers the new order. A workflow
+ * chain's first step takes drops this way, so the item lands ahead of the whole
+ * chain whichever direction it came from.
+ */
+export const moveBeforeChain = (layersObj, metadata, sourceKey, beforeKey) => {
+  const items = displayItems(layersObj, metadata);
+  const sourceIndex = items.findIndex((item) => item.key === sourceKey);
+  if (sourceIndex === -1) return { layers: layersObj, metadata };
+  const [moved] = items.splice(sourceIndex, 1);
+  const targetIndex = items.findIndex((item) => item.key === beforeKey);
+  if (targetIndex === -1) return { layers: layersObj, metadata };
+  items.splice(targetIndex, 0, moved);
+  return applyPositions(items, layersObj, metadata);
 };
 
 /**

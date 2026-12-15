@@ -36,7 +36,7 @@ function DnD(props) {
     }),
   });
 
-  let dndClass = 'generic_grid_dnd';
+  let dndClass = 'gu-dnd-row';
   if (isOver) dndClass += ' is-over';
   if (isOverValidTarget) dndClass += ' can-drop';
 
@@ -64,7 +64,9 @@ function DnD(props) {
       className={`w-100 p-2 m-2 ${dndClass}`}
       style={dropZoneStyle}
     >
-      <div className="dnd">{children}</div>
+      {/* The gu-dnd-row-body class carries the move cursor, so an element
+          that only takes drops is rendered without it. */}
+      <div className={canDrag ? 'gu-dnd-row-body' : ''}>{children}</div>
     </div>
   );
 }

@@ -1,4 +1,7 @@
-import { dedupeSubFieldIds } from '@utils/template/prune-references';
+import {
+  dedupeSubFieldIds,
+  reconcileMetadataOnSave,
+} from '@utils/template/prune-references';
 
 describe('dedupeSubFieldIds', () => {
   test('re-mints a later duplicate id and keeps the first occurrence', () => {
@@ -54,5 +57,54 @@ describe('dedupeSubFieldIds', () => {
     expect(out).toHaveLength(2);
     expect(dedupeSubFieldIds(null)).toBeNull();
     expect(dedupeSubFieldIds(undefined)).toBeUndefined();
+  });
+});
+
+describe('reconcileMetadataOnSave keepKeys', () => {
+  const buildGeneric = () => ({
+    properties: {
+      layers: {
+        notes: {
+          key: 'notes',
+          cond_fields: [
+            { layer: 'reset', field: 'r', value: 'x' },
+            { layer: 'ghost', field: 'g', value: 'y' },
+          ],
+          fields: [],
+        },
+      },
+    },
+    metadata: {
+      groups: [{ id: 'g1', label: 'G', layers: ['notes', 'reset', 'ghost'] }],
+      restrict: {
+        g1: {
+          cond: [
+            { layer: 'reset', field: 'r', eq: 'x' },
+            { layer: 'ghost', field: 'g', eq: 'y' },
+          ],
+          op: 1,
+        },
+      },
+    },
+  });
+
+  test('treats the kept keys as present and still prunes the rest', () => {
+    const generic = reconcileMetadataOnSave(buildGeneric(), ['reset']);
+
+    expect(generic.properties.layers.notes.cond_fields).toEqual([
+      { layer: 'reset', field: 'r', value: 'x' },
+    ]);
+    expect(generic.metadata.groups[0].layers).toEqual(['notes', 'reset']);
+    expect(generic.metadata.restrict.g1.cond).toEqual([
+      { layer: 'reset', field: 'r', eq: 'x' },
+    ]);
+  });
+
+  test('without kept keys only the record layers survive', () => {
+    const generic = reconcileMetadataOnSave(buildGeneric());
+
+    expect(generic.properties.layers.notes.cond_fields).toBeUndefined();
+    expect(generic.metadata.groups[0].layers).toEqual(['notes']);
+    expect(generic.metadata.restrict).toBeUndefined();
   });
 });

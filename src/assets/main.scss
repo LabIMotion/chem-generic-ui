@@ -10,8 +10,12 @@
 @use 'progress' as *;
 // @use 'lib';
 
+// Drawn as an outline, not a border, so the box keeps its size: react-dnd
+// flags every target the instant a drag starts, and a border added then shifts
+// the rows below, so Chrome cancels a drag whose source left the cursor.
 @mixin dnd-state($borderColor, $textColor, $opacity: 1) {
-  border: 2px dashed $borderColor !important;
+  outline: 2px dashed $borderColor !important;
+  outline-offset: -2px;
   color: $textColor !important;
   opacity: $opacity !important;
 }
@@ -486,7 +490,9 @@
   color: white;
 }
 
-.generic_grid_dnd {
+// Library-owned class names: the host app once shipped a copy of this block
+// under the old generic name, and its border rules resized the rows.
+.gu-dnd-row {
   > div {
     // display: table;
     width: 100%;
@@ -495,7 +501,7 @@
       vertical-align: middle;
     }
   }
-  .dnd {
+  .gu-dnd-row-body {
     cursor: move;
   }
   .dnd-btn {

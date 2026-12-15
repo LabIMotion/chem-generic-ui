@@ -36,9 +36,8 @@ const KlassAttrForm = forwardRef(({ element, editable }, ref) => {
           Element must be at least 3 characters long and can not be longer than
           10 characters
           <br />
-          Element is only lowercase letters allowed
-          <br />
-          Element should not contain special characters like $, !, %, etc.
+          Element may only contain lowercase letters a-z (no digits, spaces,
+          hyphens or underscores)
         </div>
       </LFormGroup>
       <LFormGroup controlId="formControlPrefix">

@@ -5,8 +5,10 @@ import {
   notifyLayerUpdate,
   notifySuccess,
 } from '@utils/template/designer-message';
+import { getGroupedWorkflowLayers } from '@utils/template/group-handler';
 
-export const isValidKlass = (klass) => /\b[a-z]{3,10}\b/.test(klass);
+export const isValidKlass = (klass) =>
+  typeof klass === 'string' && /^[a-z]{3,10}$/.test(klass);
 export const isValidField = (field) => /^[a-zA-Z0-9_]*$/.test(field);
 
 export const validateFieldName = (_fieldKey) => {
@@ -22,8 +24,10 @@ export const validateFieldName = (_fieldKey) => {
   return notifyFieldAdd();
 };
 
-export const validateElementKlassInput = (element) => {
-  if (!isValidKlass(element.name)) {
+// An update keeps the stored name, which the form cannot change, so only a new
+// name is held to the rule. Names saved before the rule was enforced stay editable.
+export const validateElementKlassInput = (element, act = 'new') => {
+  if (act === 'new' && !isValidKlass(element.name)) {
     return notifyError('Invalid Element Name.', `Element [${element.name}]`);
   }
   if (element.klass_prefix === '') {
@@ -103,6 +107,18 @@ export const validateLayerUpdate = (_element, _updates) => {
     return notifyLayerUpdate({ type: 'checkGroup', layerKey: key });
   }
   return notifyLayerUpdate();
+};
+
+export const validateWorkflowGroups = (_element) => {
+  const keys = getGroupedWorkflowLayers(
+    _element?.properties_template?.layers,
+    _element?.metadata?.groups,
+  );
+  if (keys.length === 0) return notifySuccess();
+  return notifyError(
+    `Workflow layers cannot be in a group: ${keys.join(', ')}. Remove them from the group, then save again.`,
+    'Template not saved',
+  );
 };
 
 export const validateSelectList = (_element, _name) => {

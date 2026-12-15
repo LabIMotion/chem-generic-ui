@@ -3531,10 +3531,10 @@ generator-function@^2.0.0:
   resolved "https://registry.npmjs.org/generator-function/-/generator-function-2.0.1.tgz"
   integrity sha512-SFdFmIJi+ybC0vjlHN0ZGVGHc3lgE0DxPAT0djjVg+kjOnSqclqmj0KQ7ykTOLP6YxoqOvuAODGdcHJn+43q3g==
 
-generic-ui-core@2.5.0:
-  version "2.5.0"
-  resolved "https://registry.yarnpkg.com/generic-ui-core/-/generic-ui-core-2.5.0.tgz#a825f650549a26861008224c9e289b62d1c7ae54"
-  integrity sha512-lHLq97BN9SowiPOJnfQDCXESOsY2BVf61ZJPHD5+wMLVTYHfVxyshkcfZ6hiUYAJlxdsEUDHTZp7s3OVztoacg==
+generic-ui-core@2.5.2:
+  version "2.5.2"
+  resolved "https://registry.yarnpkg.com/generic-ui-core/-/generic-ui-core-2.5.2.tgz#961fec86ae0d84414f47f1f1f7759d0fd33bdc4c"
+  integrity sha512-x+9AJ9Zi0AsV+Y20yiDryhIpGDpDFpkJnMDMkAh+vq+ACH1Xpd2DCScSXz+8rHrCWnmuy/VflEIS6tCMJs/93w==
   dependencies:
     chem-units "^2.2.0"
     lodash "^4.17.21"

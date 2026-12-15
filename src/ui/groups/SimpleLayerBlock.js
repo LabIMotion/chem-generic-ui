@@ -95,6 +95,12 @@ function SimpleLayerBlock({
         </div>
       </Card.Header>
       <Card.Body className="py-2 px-3">
+        {layerData.wf && (
+          <div className="text-danger small">
+            Workflow layers cannot be in a group. Remove it from this group;
+            conditions of other layers that point at it are removed too.
+          </div>
+        )}
         {onUpdateRestriction && showRestrictionForm && !layerData.wf && (
           <RestrictionFormCard
             conditions={conditions}

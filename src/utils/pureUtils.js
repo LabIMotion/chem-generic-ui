@@ -147,7 +147,9 @@ const modeClass = (isRead, isRequired) => {
 const genericVariant = (generic) => {
   if (!generic) return null;
   const { element_type: elementType } = generic;
-  if (!elementType) return 'Element';
+  // A segment gets element_type from the server on its first save, so an
+  // unsaved one is recognised by its segment_klass_id.
+  if (!elementType) return generic.segment_klass_id ? 'Segment' : 'Element';
 
   switch (elementType) {
     case 'Container':

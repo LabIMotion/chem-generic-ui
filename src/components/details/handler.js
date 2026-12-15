@@ -3,12 +3,33 @@ import { orgLayerObject, FieldTypes } from 'generic-ui-core';
 import Layer from '@components/layers/Layer';
 import { reorderPositions } from '@utils/template/sorting-handler';
 import { organizeLayersForDisplay } from '@utils/template/group-handler';
+import { lastChainLayer } from '@utils/template/workflow-chain';
+
+/**
+ * Next repetition key for a base key: one past the highest suffix in use, so a
+ * copy never collides with a survivor of earlier removals. The base key itself
+ * when nothing carries it yet.
+ */
+export const nextLayerKey = (existingKeys, baseKey) => {
+  const prefix = `${baseKey}.`;
+  const highest = (existingKeys || []).reduce((acc, k) => {
+    if (k === baseKey) return Math.max(acc, 0);
+    if (typeof k !== 'string' || !k.startsWith(prefix)) return acc;
+    const n = Number.parseInt(k.slice(prefix.length), 10);
+    return Number.isNaN(n) ? acc : Math.max(acc, n);
+  }, -1);
+  return highest < 0 ? baseKey : `${baseKey}.${highest + 1}`;
+};
 
 export const addLayer = (_generic, _source, _key) => {
   const [generic, source, key] = [_generic, _source, _key];
   const { metadata = {} } = generic;
   const { layers } = generic.properties;
-  const sortedLayers = sortBy(layers, ['position', 'wf_position']);
+  const sortedLayers = sortBy(layers, [
+    'position',
+    (l) => l.wf_position || 0,
+    'key',
+  ]);
   const srcIdx = sortedLayers.findIndex((e) => e.key === source.key);
   if (srcIdx !== -1) {
     const layer = new Layer({ sys: key });
@@ -18,16 +39,24 @@ export const addLayer = (_generic, _source, _key) => {
       hasOwnRow: true,
     });
 
-    // add layer next to source layer
-    sortedLayers.splice(srcIdx + 1, 0, layer);
+    // The reaction layer is a normal layer, so it goes after the last step of
+    // the source layer's workflow chain instead of between two steps. A record
+    // whose chain cannot be read falls back to the clicked layer, so the new
+    // layer never jumps to the front of the list.
+    const anchorLayer = lastChainLayer(layers, source.key) || source;
+    const anchorIdx = sortedLayers.findIndex((e) => e.key === anchorLayer.key);
+    sortedLayers.splice((anchorIdx === -1 ? srcIdx : anchorIdx) + 1, 0, layer);
 
     // add layer to group if source layer is in a group, and layer's position is updated as group's position
     const group = metadata.groups?.find((g) => g.layers?.includes(source.key));
     if (group) {
-      group.layers.splice(group.layers.indexOf(source.key) + 1, 0, layer.key);
+      const afterKey = group.layers.includes(anchorLayer.key)
+        ? anchorLayer.key
+        : source.key;
+      group.layers.splice(group.layers.indexOf(afterKey) + 1, 0, layer.key);
       layer.position = group.position + 0.5; // Position after the group
     } else {
-      layer.position = source.position + 0.5; // Position after the source layer
+      layer.position = anchorLayer.position + 0.5; // Position after the chain
     }
 
     // Reorder positions considering groups and layers

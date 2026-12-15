@@ -1,5 +1,20 @@
 # Chem-Generic-UI Changelog
 
+## [2.3.2]
+
+### Bug Fixes
+- Fixed new and reloaded records taking their layer groups and restrictions from an unreleased template draft instead of the latest release.
+- Fixed drag-and-drop failing to start on long lists.
+- Fixed Element names with digits, spaces, hyphens or other characters being accepted; a name must be 3 to 10 lowercase letters.
+- Fixed formulas on older templates showing scaled results when a field's default unit is not the quantity's reference unit.
+- Fixed a layer or field showing while the field that unlocks it is hidden.
+- Fixed an unsaved segment's table offering Current/Split/Copy when a Sample is dropped into a Link Sample column.
+- Fixed dark header text on coloured layers in the Arrange dialog.
+
+### Chores
+- Improved form performance on large records.
+- Dependency upgrades.
+
 ## [2.3.0]
 
 ### Breaking Changes

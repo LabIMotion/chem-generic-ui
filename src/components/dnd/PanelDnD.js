@@ -56,7 +56,7 @@ function PanelDnD(props) {
     }),
   }));
 
-  const className = `generic_grid_dnd${isOver ? ' is-over' : ''}${
+  const className = `gu-dnd-row${isOver ? ' is-over' : ''}${
     isOverValidTarget ? ' can-drop' : ''
   }${isDraggingSource ? ' is-dragging' : ''}`;
 

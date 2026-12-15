@@ -1,56 +1,41 @@
-import React, { useState } from 'react';
-import { Alert, Button } from 'react-bootstrap';
+import React from 'react';
+import PropTypes from 'prop-types';
+import { Alert } from 'react-bootstrap';
 import FIcons from '@components/icons/FIcons';
 
 /**
  * PreviewNote Component
- * An alert that informs users about template default values.
+ * An always-visible alert that tells the designer whether data entered in the
+ * preview becomes the template's default value; each message has its colour.
  */
-function PreviewNote() {
-  const [open, setOpen] = useState(true);
-
-  const toggle = () => {
-    setOpen(!open);
-  };
-
+function PreviewNote({ message, variant }) {
   return (
     <div className="d-flex flex-row align-items-stretch">
-      <Button
+      <span
         title="Important Note for Preview"
-        variant="danger"
-        size="sm"
-        onClick={toggle}
-        className={`d-flex align-items-center px-3 z-1 border-danger text-nowrap ${
-          open ? 'rounded-start border-end-0' : 'rounded'
-        }`}
+        className={`btn btn-sm btn-${variant} d-flex align-items-center px-3 z-1 border-${variant} text-nowrap rounded-start border-end-0`}
       >
         <span className="me-2">{FIcons.faExclamationCircle}</span>
-        <span className="me-2">Important</span>
-        {open ? FIcons.faCaretLeft : FIcons.faCaretRight}
-      </Button>
-
-      {open && (
-        <Alert
-          variant="danger"
-          className="mb-0 py-0 px-3 border-start-0 d-flex align-items-center rounded-0 rounded-end text-nowrap"
-        >
-          <span style={{ fontSize: '0.875rem' }}>
-            Data entered here will be used as the default value of the template.
-          </span>
-          <Button
-            variant="link"
-            size="sm"
-            onClick={() => setOpen(false)}
-            className="ms-2 p-0 border-0 text-danger text-decoration-none opacity-50"
-            title="Close"
-            aria-label="Close"
-          >
-            {FIcons.faTimes}
-          </Button>
-        </Alert>
-      )}
+        <span>Important</span>
+      </span>
+      <Alert
+        variant={variant}
+        className="mb-0 py-0 px-3 border-start-0 d-flex align-items-center rounded-0 rounded-end text-nowrap"
+      >
+        <span style={{ fontSize: '0.875rem' }}>{message}</span>
+      </Alert>
     </div>
   );
 }
+
+PreviewNote.propTypes = {
+  message: PropTypes.string,
+  variant: PropTypes.oneOf(['danger', 'info']),
+};
+PreviewNote.defaultProps = {
+  message:
+    'Data entered here will be used as the default value of the template.',
+  variant: 'danger',
+};
 
 export default PreviewNote;

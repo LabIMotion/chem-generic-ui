@@ -1,14 +1,17 @@
 /* eslint-disable react/forbid-prop-types */
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import PropTypes from 'prop-types';
 import Badge from 'react-bootstrap/Badge';
 import Button from 'react-bootstrap/Button';
 import Col from 'react-bootstrap/Col';
+import Form from 'react-bootstrap/Form';
 import Row from 'react-bootstrap/Row';
 import cloneDeep from 'lodash/cloneDeep';
 import { downloadFile, FieldTypes } from 'generic-ui-core';
 import GenInterface from '@components/details/GenInterface';
 import Constants from '@components/tools/Constants';
+import { buildInitWF } from '@components/tools/orten';
+import splitFlowElements from '@utils/flow/split-flow-elements';
 import { responseExt } from '@utils/template/action-handler';
 import { notifySuccess } from '@utils/template/designer-message';
 import VersionBlock from '@components/designer/preview/VersionBlock';
@@ -103,6 +106,36 @@ const prepareRevisions = (src, list, data) => {
   return [currentRevision, ...(list || [])];
 };
 
+// Whether a template's flow has steps beyond Start and End.
+const hasWorkflowSteps = (template = {}) => {
+  const { nodes } = template.flowObject || splitFlowElements(template.flow);
+  return (nodes || []).some(
+    (n) =>
+      ![Constants.NODE_TYPES.INPUT, Constants.NODE_TYPES.OUTPUT].includes(
+        n.type,
+      ),
+  );
+};
+
+// A copy of the template whose flow nodes carry its current layers. A node's
+// own layer copy is only refreshed at release, so without this an unreleased
+// template would preview the steps added by Next with their old fields.
+const withCurrentFlowLayers = (template) => {
+  const copy = cloneDeep(template);
+  const refresh = (el) => {
+    const node = el;
+    const key = node?.data && (node.data.lKey || node.data.layer?.key);
+    if (key && copy.layers?.[key])
+      node.data.layer = cloneDeep(copy.layers[key]);
+  };
+  (copy.flowObject?.nodes || []).forEach(refresh);
+  (copy.flow?.elements || []).filter((el) => !el.source).forEach(refresh);
+  return copy;
+};
+
+const NOTE_NOT_SAVED =
+  'Data entered here is not saved. To set default values, turn on Show all layers.';
+
 // Initialize the compareUUID based on the source type and data
 const getInitialCompareUUID = (src, data) => {
   if (
@@ -137,6 +170,11 @@ function PreviewFunctional({
     PREVIEW_CONFIG.INITIAL_REVISIONS_DISPLAY,
   );
   const [hasMore, setHasMore] = useState(true);
+  const [showAllLayers, setShowAllLayers] = useState(false);
+  // The workflow as a new record starts it, kept across renders so that
+  // picking Next can grow it; rebuilt when the revision or the view changes.
+  // It works on copies only, so nothing entered in it is saved.
+  const wfSim = useRef({ key: null, release: null, properties: null });
 
   const fetchRevisions = useCallback(
     (limit = displayLimit) => {
@@ -290,6 +328,11 @@ function PreviewFunctional({
     [selectedRevisions],
   );
 
+  const toggleShowAllLayers = useCallback((e) => {
+    wfSim.current = { key: null, release: null, properties: null };
+    setShowAllLayers(e.target.checked);
+  }, []);
+
   const toggleScreen = useCallback(() => {
     setFullScreen((prev) => !prev); // safer toggle
   }, []);
@@ -335,15 +378,35 @@ function PreviewFunctional({
 
   selected[src] = selected[src] || {};
   selected[src].layers = selected[src].layers || {};
+  const isWorkflow =
+    src === PREVIEW_CONFIG.SOURCES.PROPERTIES_RELEASE &&
+    hasWorkflowSteps(selected.properties_release);
+  const simulating = isWorkflow && !showAllLayers;
+  let generic = selected;
   if (src === PREVIEW_CONFIG.SOURCES.PROPERTIES) {
     selected.properties_release = { select_options: selectOptions };
+  } else if (simulating) {
+    if (wfSim.current.key !== compareUUID) {
+      const release = withCurrentFlowLayers(selected.properties_release);
+      wfSim.current = {
+        key: compareUUID,
+        release,
+        properties: buildInitWF(release),
+      };
+    }
+    generic = {
+      ...selected,
+      properties_release: wfSim.current.release,
+      properties: wfSim.current.properties,
+    };
   } else {
+    wfSim.current = { key: null, release: null, properties: null };
     selected.properties = selected.properties_release;
   }
 
   const layersLayout = (
     <GenInterface
-      generic={selected || {}}
+      generic={generic || {}}
       fnChange={handleChanged}
       extLayers={options}
       genId={selected.uuid || 0}
@@ -414,7 +477,10 @@ function PreviewFunctional({
               {!selected.version && <span />}
             </div>
             {src === PREVIEW_CONFIG.SOURCES.PROPERTIES_RELEASE && (
-              <PreviewNote />
+              <PreviewNote
+                message={simulating ? NOTE_NOT_SAVED : undefined}
+                variant={simulating ? 'info' : undefined}
+              />
             )}
           </div>
           <div className="d-flex align-items-center">
@@ -425,12 +491,29 @@ function PreviewFunctional({
               }
               text={getSubmissionText()}
             />
+            {isWorkflow && (
+              <Form.Check
+                type="switch"
+                id={`gu_preview_show_all_layers_${compareUUID}`}
+                className="mx-2 mb-0"
+                label="Show all layers"
+                checked={showAllLayers}
+                onChange={toggleShowAllLayers}
+              />
+            )}
             <FullScreenToggle
               isFullScreen={fullScreen}
               onToggle={toggleScreen}
             />
           </div>
         </div>
+        {isWorkflow && (
+          <div className="text-muted small ms-1 mb-2">
+            {showAllLayers
+              ? 'Workflow: all layers shown, including steps not reached yet.'
+              : 'Workflow: shown as a new record starts it — pick Next to follow a path.'}
+          </div>
+        )}
         {Object.keys(selected).length !== 0 && (
           <div
             style={{

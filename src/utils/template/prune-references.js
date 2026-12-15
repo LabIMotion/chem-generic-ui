@@ -83,13 +83,15 @@ export const filterRegistrySlotsByLayerKeys = (metadata, surviveSet) => {
  *   - metadata[encKey] registry slots (entries with unknown .key stripped)
  *   - layer.cond_fields[]             (conds to unknown layers stripped)
  *   - layer.fields[].cond_fields[]    (conds to unknown layers stripped)
+ * `keepKeys` names further layer keys to treat as present, such as template
+ * layers the record has not reached yet.
  * Mutates `generic` in place. Safe to call on save, after add/remove, or on load.
  */
-export const reconcileMetadataOnSave = (generic) => {
+export const reconcileMetadataOnSave = (generic, keepKeys = []) => {
   if (!generic) return generic;
   const layers = generic?.properties?.layers || {};
   const metadata = generic?.metadata;
-  const surviving = new Set(Object.keys(layers));
+  const surviving = new Set([...Object.keys(layers), ...keepKeys]);
 
   filterRegistrySlotsByLayerKeys(metadata, surviving);
   if (!metadata) return generic;

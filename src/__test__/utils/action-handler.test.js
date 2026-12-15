@@ -1301,3 +1301,56 @@ describe('handleFieldInputChange — system-defined quantity (option_layers) cha
     expect(field.value).toBe(5);
   });
 });
+
+describe('handleKlassUploading — klass name', () => {
+  it('refuses an Element whose name breaks the naming rule', () => {
+    const event = {
+      target: {
+        result: JSON.stringify({
+          name: 'abc!',
+          label: 'Abc',
+          klass_prefix: 'AB',
+          icon_name: 'fa-solid fa-flask',
+          properties_template: { klass: 'ElementKlass', layers: {} },
+        }),
+      },
+    };
+    const res = handleKlassUploading(event, 'Element');
+    expect(res.notify.isSuccess).toBe(false);
+    expect(res.notify.msg).toBe('Invalid Element Name.');
+  });
+
+  it('refuses an Element without a name', () => {
+    const event = {
+      target: {
+        result: JSON.stringify({
+          label: 'Abc',
+          klass_prefix: 'AB',
+          icon_name: 'fa-solid fa-flask',
+          properties_template: { klass: 'ElementKlass', layers: {} },
+        }),
+      },
+    };
+    const res = handleKlassUploading(event, 'Element');
+    expect(res.notify.isSuccess).toBe(false);
+    expect(res.notify.msg).toBe('Invalid Element Name.');
+  });
+
+  it.each(['Segment', 'Dataset'])(
+    'accepts a %s klass, which has no name',
+    (type) => {
+      const event = {
+        target: {
+          result: JSON.stringify({
+            label: 'Abc',
+            // A segment is assigned to an Element; a dataset is not.
+            ...(type === 'Segment' && { element_klass: { id: 1 } }),
+            properties_template: { klass: `${type}Klass`, layers: {} },
+          }),
+        },
+      };
+      const res = handleKlassUploading(event, type);
+      expect(res.notify.isSuccess).toBe(true);
+    },
+  );
+});

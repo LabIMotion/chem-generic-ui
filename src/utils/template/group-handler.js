@@ -275,6 +275,16 @@ const getAvailableLayers = (klassLayers, existingGroups) => {
   );
 };
 
+// A layer taken out of a group keeps the group's position, and shows after the
+// group rather than before it.
+const groupFirst = (item) => (item.type === 'group' ? 0 : 1);
+
+// Orders two keys as a plain string sort does, so a missing key is the first.
+const compareKeys = (a = '', b = '') => {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+};
+
 /**
  * Organize layers for display with grouping logic
  * Groups and ungrouped layers are ordered by position
@@ -307,8 +317,10 @@ const organizeLayersForDisplay = (klassLayers, groups = []) => {
       displayItems.push({
         type: 'group',
         id: group.id,
+        key: group.id,
         label: group.label,
         position: group.position || 0,
+        wfPosition: 0,
         layers: groupLayers,
       });
     }
@@ -321,16 +333,35 @@ const organizeLayersForDisplay = (klassLayers, groups = []) => {
         type: 'layer',
         key: layerKey,
         position: klassLayers[layerKey].position || 0,
+        wfPosition: klassLayers[layerKey].wf_position || 0,
         data: klassLayers[layerKey],
       });
     }
   });
 
-  // Sort all display items by position
-  displayItems.sort((a, b) => a.position - b.position);
+  // Sort all display items by position. Workflow steps share their first
+  // step's position, and the stored key order is not theirs, so wf_position
+  // breaks the tie; after that a group comes before a layer, and the key keeps
+  // the rest in a fixed order.
+  displayItems.sort(
+    (a, b) =>
+      a.position - b.position ||
+      a.wfPosition - b.wfPosition ||
+      groupFirst(a) - groupFirst(b) ||
+      compareKeys(a.key, b.key),
+  );
 
   return displayItems;
 };
+
+/**
+ * Keys of workflow layers that a group lists. A workflow layer must not be in
+ * a group, but older templates can still have one there.
+ */
+const getGroupedWorkflowLayers = (klassLayers, groups = []) =>
+  [...getAssignedLayers(groups || [])].filter(
+    (layerKey) => !!klassLayers?.[layerKey]?.wf,
+  );
 
 /**
  * Get the minimum position from a group's layers
@@ -377,5 +408,6 @@ export {
   updateGroupPositions,
   getGroupByLayer,
   getGroupInfoByLayer,
+  getGroupedWorkflowLayers,
   moveGroup,
 };

@@ -35,6 +35,7 @@ function GenPropertiesGroup({
   editMode,
   genericType,
   groups,
+  metadata,
 }) {
   const { refSource } = useGenInterfaceContext();
   const [isInitialExpansion, setIsInitialExpansion] = useState(true);
@@ -109,6 +110,7 @@ function GenPropertiesGroup({
             genericType={genericType}
             grouped
             groups={groups}
+            metadata={metadata}
           />
         );
       }
@@ -118,6 +120,7 @@ function GenPropertiesGroup({
         layer,
         allLayers,
         refSource?.element,
+        metadata,
       );
       if (showLayer) {
         return (
@@ -143,6 +146,7 @@ function GenPropertiesGroup({
             genericType={genericType}
             grouped
             groups={groups}
+            metadata={metadata}
           />
         );
       }
@@ -235,10 +239,12 @@ GenPropertiesGroup.propTypes = {
   editMode: PropTypes.bool,
   genericType: PropTypes.string,
   groups: PropTypes.array,
+  metadata: PropTypes.object,
 };
 
 GenPropertiesGroup.defaultProps = {
   groups: [],
+  metadata: null,
 };
 
 export default GenPropertiesGroup;

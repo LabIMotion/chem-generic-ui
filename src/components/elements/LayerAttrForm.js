@@ -33,7 +33,11 @@ const colorOptions = [
   { value: 'default', label: 'Grey', bg: 'secondary', text: 'dark' },
 ];
 
-const LayerAttrForm = forwardRef(({ layer, isAttrOnWF, isCreateMode }, ref) => {
+const IN_GROUP_HINT =
+  'This layer is in a group. Remove it from the group first.';
+
+const LayerAttrForm = forwardRef((props, ref) => {
+  const { layer, isAttrOnWF, isCreateMode, isInGroup } = props;
   const attLayerKey = useRef();
   const attLabel = useRef();
   const attCols = useRef();
@@ -207,11 +211,18 @@ const LayerAttrForm = forwardRef(({ layer, isAttrOnWF, isCreateMode }, ref) => {
       <LFormGroup controlId="formCtlWF" hidden={!isAttrOnWF}>
         <InputGroup>
           <InputGroup.Text>Used in Workflow?</InputGroup.Text>
-          <Form.Select defaultValue={layer?.wf} ref={attWf}>
+          <Form.Select
+            defaultValue={layer?.wf}
+            ref={attWf}
+            title={isInGroup ? IN_GROUP_HINT : undefined}
+          >
             <option value={false}>No</option>
-            <option value>Yes</option>
+            <option value disabled={isInGroup}>
+              Yes
+            </option>
           </Form.Select>
         </InputGroup>
+        {isInGroup && <div className="help">{IN_GROUP_HINT}</div>}
       </LFormGroup>
 
       {/* Dynamic Display Name Configuration */}
@@ -348,10 +359,12 @@ LayerAttrForm.propTypes = {
   layer: PropTypes.object.isRequired,
   isAttrOnWF: PropTypes.bool.isRequired,
   isCreateMode: PropTypes.bool,
+  isInGroup: PropTypes.bool,
 };
 
 LayerAttrForm.defaultProps = {
   isCreateMode: false,
+  isInGroup: false,
 };
 
 LayerAttrForm.displayName = 'LayerAttrForm';

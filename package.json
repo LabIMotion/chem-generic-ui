@@ -1,6 +1,6 @@
 {
   "name": "chem-generic-ui",
-  "version": "2.3.0",
+  "version": "2.3.2",
   "description": "React component library for schema-driven scientific and laboratory applications, providing dynamic form and table builders for complex data-driven interfaces.",
   "main": "./dist/chem-generic-ui.cjs.js",
   "module": "./dist/chem-generic-ui.es.js",
@@ -61,7 +61,7 @@
     "ajv": "^8.18.0",
     "copy-to-clipboard": "^3.3.3",
     "diff": "^8.0.2",
-    "generic-ui-core": "2.5.0",
+    "generic-ui-core": "2.5.2",
     "html-to-image": "^1.11.11",
     "humps": "^2.0.1",
     "jsondiffpatch": "^0.7.3",

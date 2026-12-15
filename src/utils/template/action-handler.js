@@ -867,10 +867,12 @@ export const handleKlassUploading = (_event, _genericType) => {
       klass_element: data?.element_klass?.id,
     };
 
+    // Only an Element klass has a name to check; Segment and Dataset klasses
+    // go through the Segment checks.
     const verify =
-      Constants.GENERIC_TYPES.SEGMENT === requestKlass
-        ? validateSegmentKlassInput(inputs)
-        : validateElementKlassInput(inputs);
+      _genericType === Constants.GENERIC_TYPES.ELEMENT
+        ? validateElementKlassInput(inputs)
+        : validateSegmentKlassInput(inputs);
 
     if (verify.isSuccess) {
       // Handle unsupported field types

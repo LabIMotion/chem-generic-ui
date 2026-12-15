@@ -43,6 +43,7 @@ function ProgressOverview({ generic, onNodeJump, refElement }) {
       restriction,
       layers,
       refElement,
+      metadata,
     );
     return isVisible;
   });
@@ -59,6 +60,7 @@ function ProgressOverview({ generic, onNodeJump, refElement }) {
           layers,
           {},
           refElement,
+          metadata,
         );
 
     const completion = isGroup
@@ -66,8 +68,9 @@ function ProgressOverview({ generic, onNodeJump, refElement }) {
           item.layers.map((l) => l.data),
           layers,
           refElement,
+          metadata,
         )
-      : calculateLayerCompletion(item.data, layers, refElement);
+      : calculateLayerCompletion(item.data, layers, refElement, metadata);
 
     const isExpanded = expandedGroups.has(item.id);
     const variant =
@@ -162,6 +165,7 @@ function ProgressOverview({ generic, onNodeJump, refElement }) {
                     layerItem.data,
                     layers,
                     refElement,
+                    metadata,
                   );
                   return isVisible;
                 })

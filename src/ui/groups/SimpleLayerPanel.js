@@ -125,7 +125,7 @@ function SimpleLayerPanel({
             <span
               title={
                 layerData.wf
-                  ? 'A workflow layer cannot be assigned to a group'
+                  ? 'Workflow layers cannot be in a group. Change it to a normal layer first.'
                   : 'Assign this layer to a group'
               }
               style={layerData.wf ? { cursor: 'not-allowed' } : {}}

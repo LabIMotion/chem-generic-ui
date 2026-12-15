@@ -62,6 +62,7 @@ export const computeDynamicDisplayName = (
   allLayers = null,
   fieldValues = {},
   refElement = null,
+  metadata = null,
 ) => {
   if (!baseLabel) {
     return '';
@@ -91,6 +92,7 @@ export const computeDynamicDisplayName = (
           allLayers,
           new Set(),
           refElement,
+          metadata,
         );
         if (!isVisible) return null;
       }

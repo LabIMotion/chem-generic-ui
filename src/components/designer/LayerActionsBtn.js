@@ -14,6 +14,7 @@ import Constants from '@components/tools/Constants';
 import Response from '@utils/response';
 import { notifySuccess } from '@utils/template/designer-message';
 import { handleDelete } from '@utils/template/action-handler';
+import { getGroupByLayer } from '@utils/template/group-handler';
 import GModal from '@ui/modals/GModal';
 
 /**
@@ -171,6 +172,7 @@ function LayerActionsBtn(props) {
         <LayerAttrModal
           actions={[{ action: 'u', fnAction: onLayerUpdate }]}
           isAttrOnWF={isAttrOnWF}
+          isInGroup={!!getGroupByLayer(data.metadata?.groups, layerKey)}
           layer={layer}
           showProps={{ show: showAttr, setShow: setShowAttr }}
         />

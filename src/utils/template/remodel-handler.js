@@ -5,6 +5,7 @@ import mergeWith from 'lodash/mergeWith';
 import { FieldTypes, genUnits } from 'generic-ui-core';
 import organizeSubValues from '@components/tools/collate';
 import Constants from '@components/tools/Constants';
+import { reloadWF } from '@components/tools/orten';
 import {
   FieldBase,
   ElementBase,
@@ -13,6 +14,7 @@ import {
 import { toBool, toNum, ontologyTermKey } from '@utils/pureUtils';
 import { parseNumberInput } from '@utils/numberUtils';
 import { recomputeFormulaCells } from '@utils/formulaUtils';
+import { pinBaseUnits } from '@utils/template/pin-base-units';
 
 export const mergeOptions = (A, B) =>
   mergeWith({}, A, B, (objValue, srcValue) => {
@@ -44,12 +46,12 @@ export const remodel = (generic, klass) => {
   const newPropsSelectOptions = newProps.select_options || {};
   Object.keys(newProps.layers).forEach((key) => {
     const newLayer = newProps.layers[key] || {};
-    newLayer.ai = generic.properties.layers[key]?.ai || []; // copy linked analyses or []
-    if (generic.properties.layers[key]?.timeRecord) {
-      newLayer.timeRecord = generic.properties.layers[key]?.timeRecord; // copy datetime of the layer or ''
+    newLayer.ai = generic.properties.layers?.[key]?.ai || []; // copy linked analyses or []
+    if (generic.properties.layers?.[key]?.timeRecord) {
+      newLayer.timeRecord = generic.properties.layers?.[key]?.timeRecord; // copy datetime of the layer or ''
     }
     const curFields =
-      (generic.properties.layers[key] &&
+      (generic.properties.layers?.[key] &&
         generic.properties.layers[key].fields) ||
       [];
     (newLayer.fields || []).forEach((f, idx) => {
@@ -263,7 +265,10 @@ export const remodel = (generic, klass) => {
       }
     });
   });
-  return [generic.properties, newProps];
+  const props = reloadWF(newProps, generic.properties);
+  // the record now follows the new release, so its base units come from it
+  pinBaseUnits(props, klass.properties_release);
+  return [generic.properties, props];
 };
 
 // input source generic and target generic; when there are reaction layers in the source generic, add them to the target generic
@@ -272,7 +277,7 @@ export const importReaction = (source, target) => {
   let hasReaction = false;
   if (source && source.properties && target && target.properties) {
     const srcProps = source.properties;
-    const srcLayers = srcProps.layers;
+    const srcLayers = srcProps.layers || {};
 
     const reactionLayers = Object.keys(srcLayers).filter((key) =>
       key.startsWith(Constants.SYS_REACTION),

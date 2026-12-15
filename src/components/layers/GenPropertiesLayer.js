@@ -87,6 +87,7 @@ export default class GenPropertiesLayer extends Component {
       isSpCall,
       editMode,
       genericType,
+      metadata,
     } = this.props;
     const { fields, key, sp } = layer;
     let { cols } = layer;
@@ -112,6 +113,7 @@ export default class GenPropertiesLayer extends Component {
         layers,
         new Set(),
         refSource?.element,
+        metadata,
       );
       if (showProp) {
         let fieldWidth;
@@ -256,6 +258,7 @@ export default class GenPropertiesLayer extends Component {
       editMode,
       grouped,
       groups,
+      metadata,
     } = this.props;
     const { color = 'default', style, label } = layer;
     // const ai = layer.ai || [];
@@ -270,6 +273,7 @@ export default class GenPropertiesLayer extends Component {
       layers,
       {},
       refSource?.element,
+      metadata,
     );
 
     const bgColorClass = bgColor(color);
@@ -354,6 +358,7 @@ GenPropertiesLayer.propTypes = {
   genericType: PropTypes.string.isRequired,
   grouped: PropTypes.bool.isRequired,
   groups: PropTypes.array,
+  metadata: PropTypes.object,
 };
 
 GenPropertiesLayer.defaultProps = {
@@ -370,4 +375,5 @@ GenPropertiesLayer.defaultProps = {
   aiComp: null,
   expandAll: undefined,
   groups: [],
+  metadata: null,
 };

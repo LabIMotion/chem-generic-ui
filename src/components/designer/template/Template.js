@@ -10,6 +10,7 @@ import {
   handleSaveSorting,
   migrateIntegerFields,
 } from '@utils/template/sorting-handler';
+import { validateWorkflowGroups } from '@utils/template/input-validation';
 
 function Template(props) {
   const {
@@ -70,6 +71,11 @@ function Template(props) {
 
   const handleSubmit = (_e) => {
     const { data, release } = _e;
+    const verify = validateWorkflowGroups(data);
+    if (!verify.isSuccess) {
+      setOpData((prevState) => ({ ...prevState, notify: verify }));
+      return;
+    }
     const sortedData = handleSaveSorting(data);
     fnSubmit(sortedData, release);
   };

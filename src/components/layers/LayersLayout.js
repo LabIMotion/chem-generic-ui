@@ -87,6 +87,7 @@ const LayersLayout = (props) => {
     editMode: editable(editMode, true),
     genericType,
     groups,
+    metadata,
   };
 
   displayItems.forEach((item, idx) => {
@@ -124,6 +125,7 @@ const LayersLayout = (props) => {
           transformedRestriction,
           layers,
           refSource?.element,
+          metadata,
         );
         if (!showGroup) return; // Skip this group if conditions are not met
       }
@@ -168,6 +170,7 @@ const LayersLayout = (props) => {
           layer,
           layers,
           refSource?.element,
+          metadata,
         );
         if (showLayer) {
           const igs = (

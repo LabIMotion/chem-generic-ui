@@ -6,7 +6,7 @@ import LayerAttrForm from '@components/elements/LayerAttrForm';
 import GModal from '@ui/modals/GModal';
 
 function LayerAttrModal(props) {
-  const { actions, isAttrOnWF, layer, showProps } = props;
+  const { actions, isAttrOnWF, isInGroup, layer, showProps } = props;
   const { show, setShow } = showProps;
   const formRef = useRef();
 
@@ -111,6 +111,7 @@ function LayerAttrModal(props) {
             ref={formRef}
             layer={layer}
             isAttrOnWF={isAttrOnWF}
+            isInGroup={isInGroup}
             isCreateMode={actions.some((a) => a.action === 'c')}
           />
         </div>
@@ -133,6 +134,7 @@ LayerAttrModal.propTypes = {
     }),
   ).isRequired,
   isAttrOnWF: PropTypes.bool,
+  isInGroup: PropTypes.bool,
   layer: PropTypes.object,
   showProps: PropTypes.shape({
     show: PropTypes.bool.isRequired,
@@ -140,6 +142,10 @@ LayerAttrModal.propTypes = {
   }).isRequired,
 };
 
-LayerAttrModal.defaultProps = { isAttrOnWF: false, layer: {} };
+LayerAttrModal.defaultProps = {
+  isAttrOnWF: false,
+  isInGroup: false,
+  layer: {},
+};
 
 export default LayerAttrModal;

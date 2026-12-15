@@ -28,7 +28,7 @@ function GridDnD({ field, rowValue, handleMove, isEditable }) {
       isOverValidTarget: monitor.canDrop(),
     }),
   });
-  const className = `generic_grid_dnd${isOver ? ' is-over' : ''}${
+  const className = `gu-dnd-row${isOver ? ' is-over' : ''}${
     isOverValidTarget ? ' can-drop' : ''
   }${isDraggingSource ? ' is-dragging' : ''}`;
   return (

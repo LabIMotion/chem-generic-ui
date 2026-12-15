@@ -70,6 +70,7 @@ export const calculateLayerCompletion = (
   layer,
   allLayers,
   refElement = null,
+  metadata = null,
 ) => {
   const fields = layer.fields || [];
   if (fields.length === 0) return 100;
@@ -82,6 +83,7 @@ export const calculateLayerCompletion = (
       allLayers,
       new Set(),
       refElement,
+      metadata,
     );
     return isVisible;
   });
@@ -102,12 +104,13 @@ export const calculateGroupCompletion = (
   groupLayers,
   allLayers,
   refElement = null,
+  metadata = null,
 ) => {
   if (groupLayers.length === 0) return 0;
 
   const totalCompletion = groupLayers.reduce(
     (acc, layer) =>
-      acc + calculateLayerCompletion(layer, allLayers, refElement),
+      acc + calculateLayerCompletion(layer, allLayers, refElement, metadata),
     0,
   );
 

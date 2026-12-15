@@ -19,7 +19,11 @@ import {
   defaultLayersContent,
   definedLayerHeader,
 } from '@components/shared/arrangeUtils';
-import { reorderPositions } from '@utils/template/sorting-handler';
+import {
+  moveBeforeChain,
+  reorderPositions,
+} from '@utils/template/sorting-handler';
+import { isChainFirstStep } from '@utils/template/workflow-chain';
 import { computeDynamicDisplayName } from '@utils/template/label-handler';
 
 const ArrangeContent = forwardRef(({ element }, ref) => {
@@ -67,21 +71,33 @@ const ArrangeContent = forwardRef(({ element }, ref) => {
       (layer) => !groupedLayersSet.has(layer.key),
     );
 
-    // Create a mixed array of groups and ungrouped layers, sorted by position
+    // Create a mixed array of groups and ungrouped layers, sorted by position.
+    // Workflow steps share their first step's position, so wf_position
+    // breaks the tie; after that a group comes before a layer, and the key
+    // keeps the rest in a fixed order.
     const items = [
       ...groups.map((group) => ({
         type: 'group',
         data: group,
         position: group.position || 0,
+        wfPosition: 0,
+        key: group.id,
       })),
       ...ungroupedLayers.map((layer) => ({
         type: 'layer',
         data: layer,
         position: layer.position || 0,
+        wfPosition: layer.wf_position || 0,
+        key: layer.key,
       })),
     ];
 
-    const sortedItems = sortBy(items, 'position');
+    const sortedItems = sortBy(items, [
+      'position',
+      'wfPosition',
+      (item) => (item.type === 'group' ? 0 : 1),
+      'key',
+    ]);
 
     return {
       items: sortedItems,
@@ -190,6 +206,19 @@ const ArrangeContent = forwardRef(({ element }, ref) => {
     setNewLayers(updatedLayers);
   };
 
+  // Handle a drop on a workflow chain's first step: the dragged item goes in
+  // front of the whole chain, whichever direction it came from.
+  const handleMoveBeforeChain = (sourceKeyOrId, firstStepKey) => {
+    const moved = moveBeforeChain(
+      newLayers,
+      newMetadata,
+      sourceKeyOrId,
+      firstStepKey,
+    );
+    setNewMetadata(moved.metadata);
+    setNewLayers(moved.layers);
+  };
+
   const block = (obj, isNew = false, groupId = null) => {
     const {
       label,
@@ -206,19 +235,45 @@ const ArrangeContent = forwardRef(({ element }, ref) => {
       label,
       obj.label_fields || [],
       obj,
-      layers,
+      isNew ? newLayers : layers,
       {},
       null,
+      isNew ? newMetadata : initialMetadata,
     );
+
+    const bgColorClass = bgColor(color);
+    const textColorClass = ['lu-bg-light', 'lu-bg-white'].includes(bgColorClass)
+      ? 'text-dark'
+      : 'text-white';
 
     const content = (
       <div
-        className={`${bgColor(color)} p-3 rounded`}
+        className={`${bgColorClass} ${textColorClass} p-3 rounded border border-${
+          isNew ? 'primary' : 'secondary'
+        }`}
         style={{ userSelect: 'none' }}
       >
         {definedLayerHeader(style, displayName, key, fields, wf)}
       </div>
     );
+
+    // In the new arrangement a chain's first step takes drops although no
+    // workflow layer can be dragged. The later steps stay plain, so nothing
+    // lands between two steps.
+    if (isNew && !groupId && wf && isChainFirstStep(newLayers, key)) {
+      return (
+        <DnD
+          key={`${key}-new`}
+          type="top-level-item"
+          layer={{ type: 'layer', key, label, position: obj.position, wf }}
+          field="position"
+          handleMove={(sourceKey) => handleMoveBeforeChain(sourceKey, key)}
+          canDrag={false}
+        >
+          {content}
+        </DnD>
+      );
+    }
 
     // If it's current view or workflow layer, return non-draggable content
     if ((!isNew && !groupId) || wf) {

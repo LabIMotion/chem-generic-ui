@@ -1,7 +1,6 @@
 import { isLayerInWF } from 'generic-ui-core';
 import { notifyError, notifySuccess } from '@utils/template/designer-message';
 
-export const isValidKlass = (klass) => /\b[a-z]{3,5}\b/.test(klass);
 export const isValidField = (field) => /^[a-zA-Z0-9_]*$/.test(field);
 
 export const validateSegmentKlassInput = (element) => {

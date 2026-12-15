@@ -106,7 +106,7 @@ function AttrModal(props) {
           desc: formRef.current.k_desc.value.trim(),
         };
         const inputs = { ...data, ...updates };
-        const verify = validateElementKlassInput(inputs);
+        const verify = validateElementKlassInput(inputs, 'update');
         _fnAction(new Response(verify, inputs));
         if (verify.isSuccess) setShow(false);
         break;

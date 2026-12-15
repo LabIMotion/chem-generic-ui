@@ -6,6 +6,7 @@ import {
   toNullOrInt,
   parseTextWithLinks,
   ontologyTermKey,
+  genericVariant,
 } from '@utils/pureUtils';
 
 describe('pureUtils', () => {
@@ -453,5 +454,24 @@ describe('pureUtils', () => {
       expect(ontologyTermKey(undefined)).toBeUndefined();
       expect(ontologyTermKey(null)).toBeNull();
     });
+  });
+});
+
+describe('genericVariant', () => {
+  it('reads a saved record by its element_type', () => {
+    expect(genericVariant({ element_type: 'Container' })).toBe('Dataset');
+    expect(genericVariant({ element_type: 'Sample' })).toBe('Segment');
+  });
+
+  it('treats an unsaved segment as a Segment', () => {
+    expect(genericVariant({ segment_klass_id: 140 })).toBe('Segment');
+  });
+
+  it('treats a record without element_type or segment klass as an Element', () => {
+    expect(genericVariant({ element_klass_id: 3 })).toBe('Element');
+  });
+
+  it('returns null for a missing record', () => {
+    expect(genericVariant(null)).toBeNull();
   });
 });

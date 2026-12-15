@@ -23,19 +23,29 @@ import {
   addToObject,
   removeFromObject,
   reformCondFields,
+  findParentlessStep,
+  insertAfter,
+  carrySubtree,
+  recountWFPositions,
 } from '@components/tools/orten';
 import { storeOptions, uploadFiles } from '@components/tools/utils';
 import useReducerWithCallback from '@components/tools/useReducerWithCallback';
 import splitFlowElements from '@utils/flow/split-flow-elements';
 import { reconcileMetadataOnSave } from '@utils/template/prune-references';
+import { lastChainLayer } from '@utils/template/workflow-chain';
 import { genericVariant } from '@utils/pureUtils';
 import { parseNumberInput } from '@utils/numberUtils';
-import { addLayer, layerDropReaction } from '@components/details/handler';
+import {
+  addLayer,
+  layerDropReaction,
+  nextLayerKey,
+} from '@components/details/handler';
 import { GenInterfaceProvider } from '@components/details/GenInterfaceContext';
 import GeneralDescriptionFields from '@components/details/GeneralDescriptionFields';
 import ElementDetailsFields from '@components/details/ElementDetailsFields';
 import ResourceContextFields from '@components/details/ResourceContextFields';
 import RegCompWrapper from '@components/regComps/RegCompWrapper';
+import { pinBaseUnits } from '@utils/template/pin-base-units';
 
 const initialState = {
   showViewLayer: false,
@@ -67,6 +77,12 @@ function GenInterface(props) {
 
   if (Object.keys(generic).length === 0) return null;
 
+  // Model instances pin their base units when constructed; datasets arrive
+  // as plain objects, so they are pinned here. Once pinned this is a no-op.
+  if (!isSearch && !isPreview) {
+    pinBaseUnits(generic.properties, generic.properties_release);
+  }
+
   const { container, metadata = {} } = generic;
   const genericType = propGenericType || genericVariant(generic);
   const layerReactionDrop = (_field, _layerKey) => {
@@ -81,7 +97,11 @@ function GenInterface(props) {
 
   const layerDrop = (_source, _target) => {
     const { layers } = generic.properties;
-    let sortedLayers = sortBy(layers, ['position', 'wf_position']);
+    let sortedLayers = sortBy(layers, [
+      'position',
+      (l) => l.wf_position || 0,
+      'key',
+    ]);
     // swap or move
     const srcIdx = sortedLayers.findIndex((e) => e.key === _source);
     const tmpSrc = sortedLayers[srcIdx];
@@ -129,9 +149,18 @@ function GenInterface(props) {
     fnChange(generic);
   };
 
+  // Template layers a workflow record has not reached yet are still valid
+  // targets for groups and restrictions, so the tidy-up must keep them.
+  const releasedKeys = () =>
+    Object.keys(generic.properties_release?.layers || {});
+
   const layerRemove = (elId, layer) => {
     const { layers } = generic.properties;
-    const sortedLayers = sortBy(layers, ['position', 'wf_position']);
+    const sortedLayers = sortBy(layers, [
+      'position',
+      (l) => l.wf_position || 0,
+      'key',
+    ]);
     const selectedIdx = sortedLayers.findIndex((e) => e.key === layer.key);
     const selected = sortedLayers[selectedIdx];
     sortedLayers.splice(selectedIdx, 1);
@@ -143,7 +172,7 @@ function GenInterface(props) {
         return el;
       });
     generic.properties.layers = orgLayerObject(sortedLayers);
-    reconcileMetadataOnSave(generic);
+    reconcileMetadataOnSave(generic, releasedKeys());
     generic.changed = true;
     fnChange(generic);
   };
@@ -168,16 +197,8 @@ function GenInterface(props) {
           ? cloneDeep(flowObject)
           : splitFlowElements(flow);
 
-        // value is the next node's id
-        const nxLayer = getFlowLayer(
-          { nodes, edges, viewport },
-          value,
-          layer,
-          preLayer.wf_position,
-        );
-        if (nxLayer) {
-          properties.layers = addToObject(properties.layers, layer, nxLayer);
-        }
+        // The previous choice goes first, so the new step is named without
+        // counting the steps that are about to be removed.
         if (rmNeeded) {
           properties.layers = removeFromObject(
             properties.layers,
@@ -185,6 +206,37 @@ function GenInterface(props) {
             getWFNode({ nodes, edges, viewport }, preValue),
           );
         }
+
+        // value is the next node's id
+        let stepKey = null;
+        const parentless = findParentlessStep(
+          properties.layers,
+          { nodes, edges },
+          value,
+          layer,
+        );
+        if (parentless) {
+          parentless.wf_info = { node_id: value, source_layer: layer };
+          parentless.position = preLayer.position;
+          parentless.wf_position = (preLayer.wf_position ?? 0) + 1;
+          properties.layers = carrySubtree(
+            insertAfter(properties.layers, layer, parentless),
+            parentless.key,
+          );
+          stepKey = parentless.key;
+        } else {
+          const nxLayer = getFlowLayer(
+            { nodes, edges, viewport },
+            value,
+            layer,
+            preLayer.wf_position,
+          );
+          if (nxLayer) {
+            properties.layers = addToObject(properties.layers, layer, nxLayer);
+            stepKey = nxLayer.key;
+          }
+        }
+        if (stepKey) recountWFPositions(properties.layers, stepKey);
         // update next step value
         properties.layers[`${layer}`].fields.find(
           (e) => e.field === '_wf_next',
@@ -225,35 +277,46 @@ function GenInterface(props) {
   const handleAddLayer = (event, _layer) => {
     const layer = _layer; // new layer object to add
     const { layers } = generic.properties;
-    const sortedLayers = sortBy(layers, ['position', 'wf_position']);
-    const idx = sortedLayers.findIndex((e) => e.key === state.selectedLayerKey);
+    const sortedLayers = sortBy(layers, [
+      'position',
+      (l) => l.wf_position || 0,
+      'key',
+    ]);
+    // The added layer is a normal layer, so it goes after the last step of the
+    // clicked layer's workflow chain instead of between two steps.
+    const anchorLayer =
+      lastChainLayer(layers, state.selectedLayerKey) ||
+      sortedLayers.find((e) => e.key === state.selectedLayerKey);
+    const idx = sortedLayers.findIndex((e) => e.key === anchorLayer.key);
 
     // re-set added layer attributes
-    const selectedLayer = sortedLayers[idx];
-    layer.position = selectedLayer.position;
-    layer.wf_position = selectedLayer.wf_position + 1;
+    layer.position = anchorLayer.position;
+    layer.wf_position = (anchorLayer.wf_position || 0) + 1;
     layer.wf = false;
     layer.wf_uuid = null;
     delete layer.cond_fields; // remove cond_fields if any
     // layer is standard layer (from released)
-    const cnt = sortedLayers.filter(
-      (e) => e.key === layer.key || e.key.startsWith(`${layer.key}.`),
-    ).length;
-    if (cnt > 0) {
-      const origKey = layer.key;
-      layer.key = `${layer.key}.${cnt}`;
+    const origKey = layer.key;
+    layer.key = nextLayerKey(
+      sortedLayers.map((e) => e.key),
+      origKey,
+    );
+    if (layer.key !== origKey) {
       layer.fields = reformCondFields(layer, origKey);
     }
 
-    // update if needed - this new added layer is the layer after the selectedLayerKey
+    // a grouped layer takes the new layer into its own group
     const group = (metadata.groups || []).find((g) =>
       g.layers?.includes(state.selectedLayerKey),
     );
     if (group) {
-      // update group's layers - insert after selectedLayerKey
+      // insert after the chain's last step when the group holds it
       const grpIdx = metadata.groups.findIndex((g) => g.id === group.id);
       const grpLayers = metadata.groups[grpIdx].layers || [];
-      const selectedIdx = grpLayers.indexOf(state.selectedLayerKey);
+      const afterKey = grpLayers.includes(anchorLayer.key)
+        ? anchorLayer.key
+        : state.selectedLayerKey;
+      const selectedIdx = grpLayers.indexOf(afterKey);
       if (selectedIdx !== -1) {
         grpLayers.splice(selectedIdx + 1, 0, layer.key);
       } else {
@@ -267,15 +330,15 @@ function GenInterface(props) {
     sortedLayers.splice(idx + 1, 0, layer);
     // re-count wf_position
     sortedLayers
-      .filter((e) => e.position === selectedLayer.position)
+      .filter((e) => e.position === anchorLayer.position)
       .map((e, ix) => {
         const el = e;
         el.wf_position = ix;
         return el;
       });
-    const ll = orgLayerObject(sortedLayers);
-    generic.properties.layers = ll;
-    reconcileMetadataOnSave(generic);
+    generic.properties.layers = orgLayerObject(sortedLayers);
+    reconcileMetadataOnSave(generic, releasedKeys());
+    generic.changed = true;
     dispatch({ showViewLayer: false, selectedLayerKey: layer.key }, () => {
       fnChange(generic);
     });
@@ -544,10 +607,11 @@ function GenInterface(props) {
         <ResourceContextFields />
       )}
       {layersLayout}
+      {/* A closed dialog reads nothing, so the copy is made only while it is open. */}
       <LayerModal
         show={state.showViewLayer}
         selectedLayerKey={state.selectedLayerKey}
-        generic={cloneDeep(generic) || {}}
+        generic={state.showViewLayer ? cloneDeep(generic) : {}}
         fnClose={() => dispatch({ showViewLayer: !state.showViewLayer })}
         fnAdd={handleAddLayer}
       />

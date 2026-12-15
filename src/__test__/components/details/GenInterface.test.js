@@ -145,3 +145,103 @@ describe('GenInterface system-defined unit button', () => {
     expect(fnChange).toHaveBeenCalled();
   });
 });
+
+// A template made before the formula base unit existed: no field carries
+// value_system_base, and the Designer's default unit (mmol) is not the
+// quantity's nm === 1 unit (mol). Datasets reach the interface as plain
+// objects like this one.
+describe('GenInterface legacy record without value_system_base', () => {
+  const eChemFields = () => [
+    {
+      field: 'amount',
+      label: 'Amount [mmol]',
+      type: 'system-defined',
+      option_layers: 'amount_substance',
+      value_system: 'mmol',
+      value: '0.067',
+    },
+    {
+      field: 'Charge',
+      label: 'Applied charge z',
+      type: 'system-defined',
+      option_layers: 'faraday',
+      value_system: 'faraday',
+      value: '4.2',
+    },
+    {
+      field: 'charge_amount',
+      label: 'Required appl charge [C]',
+      type: 'formula-field',
+      formula: 'amount * 96.485 * Charge',
+      canAdjust: false,
+      value: 0.02715,
+    },
+  ];
+  const buildLegacy = () => {
+    const layer = (fields) => ({
+      set: { key: 'set', label: 'Set', position: 1, wf_position: 0, fields },
+    });
+    const releaseFields = eChemFields().map(({ value, ...f }) => f);
+    return {
+      container: { children: [{ children: [] }] },
+      changed: false,
+      properties: { layers: layer(eChemFields()), select_options: {} },
+      properties_release: { layers: layer(releaseFields), select_options: {} },
+    };
+  };
+  const field = (generic, name) =>
+    generic.properties.layers.set.fields.find((f) => f.field === name);
+
+  test("pins the Designer's default unit and computes in it", () => {
+    const generic = buildLegacy();
+    renderGen(generic, vi.fn(), false);
+
+    expect(field(generic, 'amount').value_system_base).toBe('mmol');
+    expect(field(generic, 'Charge').value_system_base).toBe('faraday');
+    expect(screen.getByDisplayValue('27.15088')).toBeInTheDocument();
+  });
+
+  test('a unit switch converts back to the pinned base', () => {
+    const generic = buildLegacy();
+    const { rerender } = renderGen(generic, vi.fn(), false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'mmol' }));
+    rerender(
+      <GenInterface
+        generic={generic}
+        fnChange={vi.fn()}
+        isPreview={false}
+        isActiveWF={false}
+        editMode
+      />,
+    );
+
+    const amount = field(generic, 'amount');
+    expect(amount.value_system).not.toBe('mmol');
+    expect(amount.value_system_base).toBe('mmol');
+    expect(screen.getByDisplayValue('27.15088')).toBeInTheDocument();
+  });
+
+  test('the Designer Preview is left alone', () => {
+    const generic = buildLegacy();
+    renderGen(generic, vi.fn(), true);
+    expect(field(generic, 'amount').value_system_base).toBeUndefined();
+  });
+
+  test('search mode is left alone', () => {
+    // ELN search points properties at properties_release, so a pin here
+    // would land in the release itself
+    const generic = buildLegacy();
+    render(
+      <GenInterface
+        generic={generic}
+        fnChange={vi.fn()}
+        isPreview={false}
+        isSearch
+        isActiveWF={false}
+        editMode
+      />,
+    );
+    expect(field(generic, 'amount').value_system_base).toBeUndefined();
+  });
+});
